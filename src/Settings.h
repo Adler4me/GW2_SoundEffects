@@ -43,7 +43,6 @@ namespace SoundEffects
         void SetSoundEnabled(SoundEvent event, bool enabled);
 		bool IsSoundEnabled(SoundEvent event) const;
 		int GetVolume(SoundEvent event) const;
-        float GetVolumeFactor(SoundEvent event) const;
         void SetVolume(SoundEvent event, int volume);
 
     private:
