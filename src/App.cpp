@@ -133,9 +133,9 @@ namespace SoundEffects
         
         if (character_.IsInCombat && !previousState_.Combat)
         {
-            if (!audioManager_.Play(SoundEvent::Combat))
+            if (settings_.IsSoundEnabled(SoundEvent::Combat))
             {
-				api_->Log(ELogLevel_WARNING, "SoundEffects", "Failed to play Combat sound.");
+                audioManager_.Play(SoundEvent::Combat);
             }
         }
 
