@@ -30,9 +30,9 @@ Install ArcDPS through the Nexus plugin library.
 
 ### 3. Install This Plugin / 安装本插件
 
-Place `SoundEffects.dll` into the `Guild Wars 2\addons` folder, then enable it in Nexus.
+Place `SoundEffects.dll` and `rtapi.dll` into the `Guild Wars 2\addons` folder, then enable it in Nexus.
 
-将 `SoundEffects.dll` 放入 `Guild Wars 2\addons` 文件夹，然后在 Nexus 中启用。
+将 `SoundEffects.dll` 和 `rtapi.dll` 放入 `Guild Wars 2\addons` 文件夹，然后在 Nexus 中启用。
 
 ## Screenshots / 截图
 
