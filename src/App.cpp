@@ -43,15 +43,24 @@ namespace SoundEffects
         std::filesystem::create_directories(AddonPath);
         settings_.Load(AddonPath + std::string("/Settings.json"));
 
+        std::size_t pruned = settings_.PruneMissingFiles();
+
+        if (pruned > 0)
+        {
+            std::string message = "Removed " + std::to_string(pruned) + " missing audio file binding(s) from settings.";
+            api_->Log(ELogLevel_WARNING, "SoundEffects", message.c_str());
+        }
+
         audioManager_.Initialize();
-        
+
         for (int i = 0; i <= static_cast<int>(SoundEvent::Flying); i++)
         {
             SoundEvent event = static_cast<SoundEvent>(i);
 
-            auto path = settings_.GetSoundPath(event);
+            // Set the volume before loading so every decoded sound inherits it
+            audioManager_.SetVolume(event, settings_.GetVolume(event) / 100.0f);
 
-            if (!path.empty())
+            for (const auto& path : settings_.GetSoundPaths(event))
             {
                 audioManager_.Load(event, path);
             }
@@ -65,6 +74,7 @@ namespace SoundEffects
 
     void App::Shutdown()
     {
+		FileDialog::Shutdown();
 		audioManager_.Shutdown();
 		api_->Fonts.Release(Globals::FontIdentifier, FontLoaded);
 		chineseFont_ = nullptr;
@@ -72,7 +82,9 @@ namespace SoundEffects
 
 
     void App::Render()
-    {   
+    {
+        PollFileDialog();
+
         FontScope scope(chineseFont_);
 
         if (showCharacterStateWindow)
@@ -119,7 +131,7 @@ namespace SoundEffects
         {
             if (settings_.IsSoundEnabled(SoundEvent::Dead))
             {
-                audioManager_.Play(SoundEvent::Dead);
+                audioManager_.PlayRandom(SoundEvent::Dead);
             }
         }
 		// Only play the downed sound if the character is alive and has just become downed
@@ -127,15 +139,15 @@ namespace SoundEffects
         {
             if (settings_.IsSoundEnabled(SoundEvent::Downed))
             {
-                audioManager_.Play(SoundEvent::Downed);
+                audioManager_.PlayRandom(SoundEvent::Downed);
             }
         }
-        
+
         if (character_.IsInCombat && !previousState_.Combat)
         {
             if (settings_.IsSoundEnabled(SoundEvent::Combat))
             {
-                audioManager_.Play(SoundEvent::Combat);
+                audioManager_.PlayRandom(SoundEvent::Combat);
             }
         }
 
@@ -143,7 +155,7 @@ namespace SoundEffects
 		{
 			if (settings_.IsSoundEnabled(SoundEvent::Swimming))
 			{
-				audioManager_.Play(SoundEvent::Swimming);
+				audioManager_.PlayRandom(SoundEvent::Swimming);
 			}
 		}
 
@@ -151,7 +163,7 @@ namespace SoundEffects
 		{
 			if (settings_.IsSoundEnabled(SoundEvent::Underwater))
 			{
-				audioManager_.Play(SoundEvent::Underwater);
+				audioManager_.PlayRandom(SoundEvent::Underwater);
 			}
 		}
 
@@ -159,7 +171,7 @@ namespace SoundEffects
 		{
 			if (settings_.IsSoundEnabled(SoundEvent::Gliding))
 			{
-				audioManager_.Play(SoundEvent::Gliding);
+				audioManager_.PlayRandom(SoundEvent::Gliding);
 			}
 		}
 
@@ -167,7 +179,7 @@ namespace SoundEffects
 		{
 			if (settings_.IsSoundEnabled(SoundEvent::Flying))
 			{
-				audioManager_.Play(SoundEvent::Flying);
+				audioManager_.PlayRandom(SoundEvent::Flying);
 			}
 		}
 
@@ -181,9 +193,35 @@ namespace SoundEffects
 		previousState_.Flying = character_.IsFlying;
     }
 
+    void App::PollFileDialog()
+    {
+        std::vector<std::wstring> files;
+
+        if (!FileDialog::Poll(files))
+            return;
+
+        if (!pendingAddEvent_)
+            return;
+
+        SoundEvent event = *pendingAddEvent_;
+        pendingAddEvent_.reset();
+
+        if (files.empty())
+            return;
+
+        std::size_t added = settings_.AddSoundPaths(event, files);
+        const auto& paths = settings_.GetSoundPaths(event);
+
+        // Load only the newly appended entries; their indices match settings
+        for (std::size_t i = paths.size() - added; i < paths.size(); ++i)
+        {
+            audioManager_.Load(event, paths[i]);
+        }
+    }
+
     void App::RenderOptions()
     {
-        FontScope scope(chineseFont_);   
+        FontScope scope(chineseFont_);
 
         if (isChineseUI ? ImGui::Button("重置所有音效绑定") : ImGui::Button("Reset all sound bindings"))
 		{
@@ -205,7 +243,7 @@ namespace SoundEffects
         ImGui::Checkbox(isChineseUI ? "更多状态" : "More state", &showMoreState);
         if (showMoreState)
         {
-            ImGui::Text(isChineseUI ? "这些音效的触发方式属于非常容易反复切换的类型，请注意音频文件时长" : 
+            ImGui::Text(isChineseUI ? "这些音效的触发方式属于非常容易反复切换的类型，请注意音频文件时长" :
                 "These sound effects are prone to repeated triggering, please be mindful of the audio file durations.");
             DrawSoundBind(isChineseUI ? "游泳音效" : "Swimming Sound", SoundEvent::Swimming);
 			DrawSoundBind(isChineseUI ? "水下音效" : "Underwater Sound", SoundEvent::Underwater);
@@ -238,7 +276,6 @@ namespace SoundEffects
     {
         ImGui::PushID(static_cast<int>(event));
 
-        bool bound = false;
         bool enabled = settings_.IsSoundEnabled(event);
         int volume = settings_.GetVolume(event);
 
@@ -248,57 +285,72 @@ namespace SoundEffects
         }
         ImGui::SameLine();
 
-
         ImGui::Text("%s:", name);
-
-        auto path = settings_.GetSoundPath(event);
-
         ImGui::SameLine();
+        ImGui::Text("(%d/%d)",
+            static_cast<int>(settings_.GetSoundPaths(event).size()),
+            static_cast<int>(Settings::MaxFilesPerEvent));
 
-        if (path.empty())
+        if (settings_.GetSoundPaths(event).empty())
         {
             ImGui::Text(isChineseUI ? "未绑定" : "Not bound");
         }
         else
         {
-            bound = true;
-            auto utf8name = UTF16ToUTF8(settings_.GetSoundName(event));
-            ImGui::Text("%s", utf8name.c_str());
-        }
+            const auto& paths = settings_.GetSoundPaths(event);
 
-
-        if (ImGui::Button(isChineseUI ? "绑定" : "Bind"))
-        {
-            auto file = FileDialog::OpenAudioFile();
-
-            if (!file.empty())
+            for (std::size_t i = 0; i < paths.size(); ++i)
             {
-                settings_.SetSoundPath(event, file);
-                audioManager_.Load(event, file);
+                ImGui::PushID(static_cast<int>(i));
+
+                auto filename = std::filesystem::path(paths[i]).filename().wstring();
+
+                ImGui::Bullet();
+                ImGui::SameLine();
+                ImGui::Text("%s", UTF16ToUTF8(filename).c_str());
+                ImGui::SameLine();
+
+                if (ImGui::SmallButton(isChineseUI ? "播放" : "Play"))
+                {
+                    audioManager_.Play(event, i);
+                }
+
+                ImGui::SameLine();
+
+                if (ImGui::SmallButton(isChineseUI ? "移除" : "Remove"))
+                {
+                    audioManager_.RemoveSound(event, i);
+                    settings_.RemoveSoundPath(event, i);
+
+                    ImGui::PopID();
+
+                    // The list shifted; stop iterating over it
+                    break;
+                }
+
+                ImGui::PopID();
             }
         }
-        if (bound)
+
+        const bool atCapacity = settings_.GetSoundPaths(event).size() >= Settings::MaxFilesPerEvent;
+
+        // This ImGui build has no BeginDisabled, so dim the button and ignore clicks instead
+        if (atCapacity)
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+
+        if (ImGui::Button(isChineseUI ? "添加音频文件..." : "Add files...") && !atCapacity)
+        {
+            // The picker runs on a worker thread; results arrive via PollFileDialog()
+            if (FileDialog::BeginOpenAudioFiles())
+                pendingAddEvent_ = event;
+        }
+
+        if (atCapacity)
+            ImGui::PopStyleVar();
+
+        if (!settings_.GetSoundPaths(event).empty())
         {
             ImGui::SameLine();
-
-			if (ImGui::Button(isChineseUI ? "解绑" : "Unbind"))
-			{
-				settings_.SetSoundPath(event, L"");
-				audioManager_.Stop(event);
-				audioManager_.ClearSound(event);
-			}
-
-            ImGui::SameLine();
-
-            if (ImGui::Button(isChineseUI ? "播放" : "Play"))
-            {
-                audioManager_.Play(event);
-            }
-
-            ImGui::SameLine();
-            ImGui::Dummy(ImVec2(20, 0));
-            ImGui::SameLine();
-
             ImGui::SetNextItemWidth(120);
 
             if (ImGui::SliderInt(

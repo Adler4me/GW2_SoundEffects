@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "Settings.h"
@@ -10,7 +11,6 @@
 #include "CharacterState.h"
 #include "AudioManager.h"
 #include "FileSelectDialog.h"
-#include "Settings.h"
 
 namespace SoundEffects
 {
@@ -30,13 +30,15 @@ namespace SoundEffects
         static void FontLoaded(const char* aIdentifier, void* aFont);
 
     private:
+        void PollFileDialog();
+
         AddonAPI* api_ = nullptr;
         static inline bool isChineseUI = false;
 		static inline ImFont* chineseFont_ = nullptr;
         CharacterState character_;
         PreviousState previousState_;
 		AudioManager audioManager_;
-		std::wstring audioFilePath_;
 		Settings settings_;
+        std::optional<SoundEvent> pendingAddEvent_;
     };
 }

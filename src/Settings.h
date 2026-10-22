@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace SoundEffects
 {
@@ -18,8 +20,7 @@ namespace SoundEffects
 
     struct SoundInfo
     {
-        std::wstring name;
-        std::wstring path;
+        std::vector<std::wstring> paths;
 
         bool enabled = true;
         int volume = 100;
@@ -30,15 +31,22 @@ namespace SoundEffects
     {
     public:
 
+        static constexpr std::size_t MaxFilesPerEvent = 5;
+
         bool Load(const std::string& file);
         bool Save(const std::string& file);
 
-        std::wstring GetSoundName(SoundEvent event) const;
+        const std::vector<std::wstring>& GetSoundPaths(SoundEvent event) const;
 
-        std::wstring GetSoundPath(SoundEvent event) const;
+        // Appends the given paths, skipping duplicates and stopping at MaxFilesPerEvent.
+        // Returns the number of file bindings that were added.
+        std::size_t AddSoundPaths(SoundEvent event, const std::vector<std::wstring>& paths);
 
-        void SetSoundPath(SoundEvent event, const std::wstring& path);
+        void RemoveSoundPath(SoundEvent event, std::size_t index);
         void ResetSoundBindings();
+
+        // Drops bindings whose files no longer exist. Returns the number removed.
+        std::size_t PruneMissingFiles();
 
         void SetSoundEnabled(SoundEvent event, bool enabled);
 		bool IsSoundEnabled(SoundEvent event) const;

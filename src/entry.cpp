@@ -93,7 +93,7 @@ extern "C" __declspec(dllexport) AddonDefinition* GetAddonDef()
     Definition.Signature = AddonSignature;
     Definition.APIVersion = NEXUS_API_VERSION;
     Definition.Name = "Sound Effects";
-    Definition.Version = {2026, 8, 1, 1};
+    Definition.Version = {2026, 10, 22, 1};
     Definition.Author = "Adler";
     Definition.Description = "根据玩家状态播放音效。Plays sound effect when character changes state";
     Definition.Load = Load;

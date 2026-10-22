@@ -1,9 +1,10 @@
 #include "Settings.h"
 #include "nlohmann/json.hpp"
-#include <fstream>
-#include <windows.h>
-#include <filesystem>
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <string.h>
+#include <windows.h>
 
 
 using json = nlohmann::json;
@@ -14,27 +15,74 @@ namespace SoundEffects
     //Helper Function
     static std::wstring UTF8ToWString(const std::string& str)
     {
+        if (str.empty())
+            return {};
+
         int len = MultiByteToWideChar(
             CP_UTF8,
             0,
             str.c_str(),
-            -1,
+            static_cast<int>(str.size()),
             nullptr,
             0
         );
 
-        std::wstring result(len - 1, L'\0');
+        if (len <= 0)
+            return {};
+
+        std::wstring result(len, L'\0');
 
         MultiByteToWideChar(
             CP_UTF8,
             0,
             str.c_str(),
-            -1,
+            static_cast<int>(str.size()),
             result.data(),
             len
         );
 
         return result;
+    }
+
+    static std::string WStringToUTF8(const std::wstring& wstr)
+    {
+        if (wstr.empty())
+            return {};
+
+        int len = WideCharToMultiByte(
+            CP_UTF8,
+            0,
+            wstr.c_str(),
+            static_cast<int>(wstr.size()),
+            nullptr,
+            0,
+            nullptr,
+            nullptr
+        );
+
+        if (len <= 0)
+            return {};
+
+        std::string result(len, '\0');
+
+        WideCharToMultiByte(
+            CP_UTF8,
+            0,
+            wstr.c_str(),
+            static_cast<int>(wstr.size()),
+            result.data(),
+            len,
+            nullptr,
+            nullptr
+        );
+
+        return result;
+    }
+
+    // Windows paths are case-insensitive
+    static bool SamePath(const std::wstring& a, const std::wstring& b)
+    {
+        return _wcsicmp(a.c_str(), b.c_str()) == 0;
     }
 
     static std::string EventToString(SoundEvent e)
@@ -57,8 +105,7 @@ namespace SoundEffects
     {
         for (auto& [event, sound] : sounds)
         {
-            sound.name.clear();
-            sound.path.clear();
+            sound.paths.clear();
         }
 
         Save(filename_);
@@ -88,22 +135,48 @@ namespace SoundEffects
             {
                 SoundEvent e = static_cast<SoundEvent>(i);
 
-                if (EventToString(e) == key)
-                {
-                    // value is UTF-8 string in JSON, convert to wstring
-                    sounds[e].path = std::wstring();
+                if (EventToString(e) != key)
+                    continue;
 
-                    if (value.is_object())
-                    {
-                        sounds[e].name = UTF8ToWString(value["Name"].get<std::string>());
-                        sounds[e].path = UTF8ToWString(value["Path"].get<std::string>());
+                SoundInfo& sound = sounds[e];
+                sound.paths.clear();
 
-                        sounds[e].volume = value["Volume"].get<int>();
-                        sounds[e].enabled = value["Enabled"].get<bool>();
-                    }
-
+                if (!value.is_object())
                     break;
+
+                if (value.contains("Files") && value["Files"].is_array())
+                {
+                    for (const auto& entry : value["Files"])
+                    {
+                        if (!entry.is_string())
+                            continue;
+
+                        auto path = UTF8ToWString(entry.get<std::string>());
+
+                        if (!path.empty() && sound.paths.size() < MaxFilesPerEvent)
+                            sound.paths.push_back(path);
+                    }
                 }
+                else if (value.contains("Path") && value["Path"].is_string())
+                {
+                    // Legacy schema: a single file per event
+                    auto path = UTF8ToWString(value["Path"].get<std::string>());
+
+                    if (!path.empty())
+                        sound.paths.push_back(path);
+                }
+
+                if (value.contains("Volume") && value["Volume"].is_number_integer())
+                {
+                    sound.volume = std::clamp(value["Volume"].get<int>(), 1, 100);
+                }
+
+                if (value.contains("Enabled") && value["Enabled"].is_boolean())
+                {
+                    sound.enabled = value["Enabled"].get<bool>();
+                }
+
+                break;
             }
         }
 
@@ -119,76 +192,16 @@ namespace SoundEffects
 
         for (auto& [event, soundInfo] : sounds)
         {
-            std::string utf8Path;
+            json files = json::array();
 
-            if (!soundInfo.path.empty())
+            for (const auto& path : soundInfo.paths)
             {
-                int len = WideCharToMultiByte(
-                    CP_UTF8,
-                    0,
-                    soundInfo.path.c_str(),
-                    (int)soundInfo.path.size(),
-                    nullptr,
-                    0,
-                    nullptr,
-                    nullptr
-                );
-
-                if (len > 0)
-                {
-                    utf8Path.resize(len);
-
-                    WideCharToMultiByte(
-                        CP_UTF8,
-                        0,
-                        soundInfo.path.c_str(),
-                        (int)soundInfo.path.size(),
-                        utf8Path.data(),
-                        len,
-                        nullptr,
-                        nullptr
-                    );
-                }
+                files.push_back(WStringToUTF8(path));
             }
-
-            std::filesystem::path fsPath(soundInfo.path);
-
-            std::wstring filename = fsPath.filename().wstring();
-
-            std::string utf8Name;
-
-            if (!filename.empty())
-            {
-                int len = WideCharToMultiByte(
-                    CP_UTF8,
-                    0,
-                    filename.c_str(),
-                    (int)filename.size(),
-                    nullptr,
-                    0,
-                    nullptr,
-                    nullptr
-                );
-
-                utf8Name.resize(len);
-
-                WideCharToMultiByte(
-                    CP_UTF8,
-                    0,
-                    filename.c_str(),
-                    (int)filename.size(),
-                    utf8Name.data(),
-                    len,
-                    nullptr,
-                    nullptr
-                );
-            }
-
 
             j[EventToString(event)] =
             {
-                {"Name", utf8Name},
-                {"Path", utf8Path},
+                {"Files", files},
                 {"Volume", soundInfo.volume},
                 {"Enabled", soundInfo.enabled}
             };
@@ -206,34 +219,87 @@ namespace SoundEffects
         return true;
     }
 
-    std::wstring Settings::GetSoundName(SoundEvent event) const
+    const std::vector<std::wstring>& Settings::GetSoundPaths(SoundEvent event) const
     {
+        static const std::vector<std::wstring> empty;
+
         auto it = sounds.find(event);
 
         if (it != sounds.end())
-            return it->second.name;
+            return it->second.paths;
 
-        return {};
+        return empty;
     }
 
-    std::wstring Settings::GetSoundPath(SoundEvent event) const
+
+    std::size_t Settings::AddSoundPaths(SoundEvent event, const std::vector<std::wstring>& paths)
+    {
+        auto& sound = sounds[event];
+        std::size_t added = 0;
+
+        for (const auto& path : paths)
+        {
+            if (path.empty())
+                continue;
+
+            if (sound.paths.size() >= MaxFilesPerEvent)
+                break;
+
+            bool duplicate = std::any_of(
+                sound.paths.begin(),
+                sound.paths.end(),
+                [&path](const std::wstring& existing) { return SamePath(existing, path); });
+
+            if (duplicate)
+                continue;
+
+            sound.paths.push_back(path);
+            ++added;
+        }
+
+        if (added > 0)
+            Save(filename_);
+
+        return added;
+    }
+
+    void Settings::RemoveSoundPath(SoundEvent event, std::size_t index)
     {
         auto it = sounds.find(event);
 
-        if (it != sounds.end())
-            return it->second.path;
+        if (it == sounds.end() || index >= it->second.paths.size())
+            return;
 
-        return {};
-    }
-
-
-
-    void Settings::SetSoundPath(SoundEvent event, const std::wstring& path)
-    {
-        sounds[event].path = path;
-        sounds[event].name = std::filesystem::path(path).filename().wstring();
+        it->second.paths.erase(it->second.paths.begin() + index);
 
         Save(filename_);
+    }
+
+    std::size_t Settings::PruneMissingFiles()
+    {
+        std::size_t removed = 0;
+
+        for (auto& [event, sound] : sounds)
+        {
+            auto& paths = sound.paths;
+
+            auto newEnd = std::remove_if(
+                paths.begin(),
+                paths.end(),
+                [](const std::wstring& path)
+                {
+                    std::error_code ec;
+                    return !std::filesystem::exists(std::filesystem::path(path), ec);
+                });
+
+            removed += static_cast<std::size_t>(std::distance(newEnd, paths.end()));
+            paths.erase(newEnd, paths.end());
+        }
+
+        if (removed > 0)
+            Save(filename_);
+
+        return removed;
     }
 
     void Settings::SetSoundEnabled(SoundEvent event, bool enabled)
