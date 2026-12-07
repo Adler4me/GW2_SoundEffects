@@ -15,3 +15,6 @@ ARM64/
 
 # VS cache
 .vscode/
+
+# Claude Code 本地设置
+.claude/
