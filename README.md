@@ -28,15 +28,17 @@ Install ArcDPS through the Nexus plugin library.
 
 通过 Nexus 插件库安装 ArcDPS。如果已安装 EzGame菲比 整合包则跳过此步骤。
 
-### 3. Install And Enable Plugins / 安装和启动插件
+### 3. Install RealTimeAPI / 安装 RealTimeAPI
 
-Place `SoundEffects.dll` and `rtapi.dll` into the `Guild Wars 2\addons` folder, then enable it in Nexus.
-If the rtapi.dll from this repositroy doesn't work, try:
-[Latest release of RealTimeAPI](https://github.com/gwdevcommunity/GW2-RealTime-API-Releases/releases)
+Download `rtapi.dll` from the [latest RealTimeAPI release](https://github.com/gwdevcommunity/GW2-RealTime-API-Releases/releases) and place it into the `Guild Wars 2\addons` folder. This repository only contains RTAPI's header files for compilation, not the DLL.
 
-将 `SoundEffects.dll` 和 `rtapi.dll` 放入 `Guild Wars 2\addons` 文件夹，然后在 Nexus 中启用。
-如果本项目发行的RealTimeAPI不可用，尝试：
-[RealTimeAPI最新版](https://github.com/gwdevcommunity/GW2-RealTime-API-Releases/releases)
+从 [RealTimeAPI 最新版](https://github.com/gwdevcommunity/GW2-RealTime-API-Releases/releases) 下载 `rtapi.dll`，放入 `Guild Wars 2\addons` 文件夹。本仓库只包含用于编译的 RTAPI 头文件，不提供 DLL。
+
+### 4. Install And Enable SoundEffects / 安装和启动 SoundEffects
+
+Place `SoundEffects.dll` into the `Guild Wars 2\addons` folder, then enable both RealTimeAPI and SoundEffects in Nexus.
+
+将 `SoundEffects.dll` 放入 `Guild Wars 2\addons` 文件夹，然后在 Nexus 中启用 RealTimeAPI 和 SoundEffects。
 
 ## RealTimeAPI Compatibility / RealTimeAPI 兼容性说明
 
