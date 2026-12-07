@@ -91,7 +91,7 @@ namespace SoundEffects
         {
             if (isChineseUI)
             {
-                ImGui::Begin("人物状态面板");
+                ImGui::Begin("人物状态面板", &showCharacterStateWindow);
                 ImGui::Text("活着: %s", character_.IsAlive ? "是" : "否");
                 ImGui::Text("倒地: %s", character_.IsDowned ? "是" : "否");
                 ImGui::Text("战斗中: %s", character_.IsInCombat ? "是" : "否");
@@ -102,7 +102,7 @@ namespace SoundEffects
             }
             else
             {
-                ImGui::Begin("Character State");
+                ImGui::Begin("Character State", &showCharacterStateWindow);
                 ImGui::Text("Alive: %s", character_.IsAlive ? "Yes" : "No");
                 ImGui::Text("Downed: %s", character_.IsDowned ? "Yes" : "No");
                 ImGui::Text("In Combat: %s", character_.IsInCombat ? "Yes" : "No");

@@ -38,6 +38,16 @@ If the rtapi.dll from this repositroy doesn't work, try:
 如果本项目发行的RealTimeAPI不可用，尝试：
 [RealTimeAPI最新版](https://github.com/gwdevcommunity/GW2-RealTime-API-Releases/releases)
 
+## RealTimeAPI Compatibility / RealTimeAPI 兼容性说明
+
+Nexus 会自动禁用没有针对最新游戏版本更新的 RealTimeAPI；此时在 Nexus 插件列表里**手动启用 RTAPI** 即可，本插件通常仍能正常工作。
+
+We observed that after RealTimeAPI's 2026-11-21 release, the game updated on 2026-11-24 (build 210914, a minor fix) without RTAPI releasing a new build. Our addon still read all character states correctly, so RTAPI does not necessarily need an update for every game patch. If Nexus disables RTAPI after a game update, manually enable it in the Nexus addon list.
+
+**注意：以上只经过少量验证（一次游戏更新后手动启用测试）。不保证每次游戏更新后角色状态数据都还能读取——如果某次更新后插件失效，请先查看 RealTimeAPI 是否已发布新版本。**
+
+Note: this has only been verified a few times. There is no guarantee that character-state data stays readable after every game update. If the addon stops working after an update, check whether a new RealTimeAPI release is available.
+
 ## Screenshots / 截图
 
 ![English](screenshots/en.png)
