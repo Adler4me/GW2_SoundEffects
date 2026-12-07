@@ -93,13 +93,13 @@ extern "C" __declspec(dllexport) AddonDefinition* GetAddonDef()
     Definition.Signature = AddonSignature;
     Definition.APIVersion = NEXUS_API_VERSION;
     Definition.Name = "Sound Effects";
-    Definition.Version = {2026, 10, 22, 1};
+    Definition.Version = {2026, 10, 23, 1};
     Definition.Author = "Adler";
     Definition.Description = "根据玩家状态播放音效。Plays sound effect when character changes state";
     Definition.Load = Load;
     Definition.Unload = Unload;
     Definition.Flags = EAddonFlags_None;
-    Definition.Provider = EUpdateProvider_None;
-    Definition.UpdateLink = "";
+    Definition.Provider = EUpdateProvider_GitHub;
+    Definition.UpdateLink = "https://github.com/Adler4me/GW2_SoundEffects";
     return &Definition;
 }
